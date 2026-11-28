@@ -1,0 +1,12 @@
+# Virtual environment and Python cache
+venv/
+__pycache__/
+*.pyc
+
+# Editor files
+.vscode/
+
+# Dataset files: remove these lines ONLY if the dataset's licence allows sharing it
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*

@@ -1,0 +1,5 @@
+predicted_month,method,predicted_mm,best_on_step4_test
+2023-10,Baseline: last month,261.0,
+2023-10,Baseline: calendar-month average,233.2,yes
+2023-10,Linear Regression,187.7,
+2023-10,Random Forest,261.5,

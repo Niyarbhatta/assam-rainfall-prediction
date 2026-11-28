@@ -1,0 +1,5 @@
+method,MAE_mm,RMSE_mm
+Baseline: calendar-month average,117.8,136.0
+Linear Regression,175.1,201.8
+Random Forest,196.9,208.4
+Baseline: last month,281.6,363.5
