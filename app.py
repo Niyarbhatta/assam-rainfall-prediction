@@ -5,9 +5,10 @@ Step 6: Interactive Streamlit dashboard for Assam rainfall.
 Run from the project's main folder:
     streamlit run app.py
 
-The dashboard has four tabs:
+The dashboard has five tabs:
   Overview            history of monthly rainfall and seasonal pattern
   Next-month forecast prediction for the month after the data ends
+  Any month (typical) typical rainfall for any calendar month (seasonal estimate)
   Test results        actual vs predicted rainfall on held-out months
   About & limits      how the numbers are made and what they cannot do
 
@@ -15,6 +16,7 @@ It uses the files made in Steps 2 and 3, and the functions from Steps 4 and 5.
 """
 
 import calendar
+import datetime
 import sys
 from pathlib import Path
 
@@ -32,6 +34,7 @@ from train_models import make_predictions, score, split_by_time, TEST_MONTHS  # 
 STATE_PATH = PROJECT_DIR / "data" / "processed" / "rainfall_monthly_state.csv"
 DISTRICT_PATH = PROJECT_DIR / "data" / "processed" / "rainfall_monthly_district.csv"
 ALL_ASSAM = "All Assam (all stations in the dataset)"
+MONTH_NAMES = list(calendar.month_name)[1:]    # January ... December
 
 
 # ----------------------------------------------------------------------------
@@ -253,6 +256,78 @@ def tab_test(series):
     )
 
 
+def plot_any_month(work, selected_number):
+    """Bar for each calendar month (average) with the selected month highlighted and each year as a dot."""
+    avg = work.groupby("month_number")["rainfall_mm"].mean().reindex(range(1, 13))
+    colors = ["tab:red" if m == selected_number else "tab:green" for m in avg.index]
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.bar([calendar.month_abbr[m] for m in avg.index], avg.values, color=colors, alpha=0.8)
+    ax.scatter(
+        [calendar.month_abbr[m] for m in work["month_number"]],
+        work["rainfall_mm"], color="black", s=25, zorder=3, label="Each year in the data",
+    )
+    ax.set_title("Average rainfall by calendar month (selected month in red)")
+    ax.set_ylabel("Rainfall (mm)")
+    ax.legend(fontsize=8)
+    ax.grid(axis="y", alpha=0.3)
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+def tab_any_month(series, region):
+    st.subheader("Typical rainfall for any month")
+    st.caption(
+        "Pick a calendar month to see how much rain it usually gets in this data. "
+        "This is a seasonal estimate, not a forecast for a particular year."
+    )
+
+    default_index = datetime.date.today().month % 12      # starts on the coming calendar month
+    month_name = st.selectbox("Choose a month", MONTH_NAMES, index=default_index, key="any_month")
+    month_number = MONTH_NAMES.index(month_name) + 1
+
+    work = series.copy()
+    work["year"] = work["month"].dt.year
+    work["month_number"] = work["month"].dt.month
+    chosen = work[work["month_number"] == month_number].sort_values("year")
+
+    if chosen.empty:
+        st.info(f"There is no {month_name} data for {region}, so no estimate is possible.")
+        return
+
+    average = chosen["rainfall_mm"].mean()
+    lowest = chosen["rainfall_mm"].min()
+    highest = chosen["rainfall_mm"].max()
+    n_years = len(chosen)
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric(f"Typical {month_name} rainfall", f"{average:.0f} mm")
+    c2.metric("Lowest seen", f"{lowest:.0f} mm")
+    c3.metric("Highest seen", f"{highest:.0f} mm")
+    years_text = ", ".join(str(y) for y in chosen["year"])
+    st.caption(f"Average of {n_years} {month_name}(s) in the data: {years_text}.")
+
+    if n_years <= 2:
+        st.warning(f"Only {n_years} year(s) of {month_name} data, so this estimate is very rough.")
+    if highest > 2 * max(lowest, 1):
+        st.warning(
+            f"{month_name} rainfall varied a lot between years in this data "
+            f"({lowest:.0f} to {highest:.0f} mm), so a single year can be very different from the average."
+        )
+
+    plot_any_month(work, month_number)
+
+    table = chosen[["year", "rainfall_mm"]].rename(columns={"year": "Year", "rainfall_mm": "Rainfall (mm)"})
+    table["Rainfall (mm)"] = table["Rainfall (mm)"].round(1)
+    st.dataframe(table, hide_index=True)
+    st.info(
+        "Why there is no year selector: the data ends in "
+        f"{series['month'].max():%B %Y}. A rainfall forecast for a later year would need newer data. "
+        "See the Test results tab for how well this simple seasonal average performed. "
+        "This tool estimates rainfall only, not other weather and not floods."
+    )
+
+
 def tab_about():
     st.markdown(
         """
@@ -319,14 +394,18 @@ def main():
         st.warning("There is no monthly data for this selection.")
         st.stop()
 
-    tab1, tab2, tab3, tab4 = st.tabs(["Overview", "Next-month forecast", "Test results", "About & limits"])
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
+        ["Overview", "Next-month forecast", "Any month (typical)", "Test results", "About & limits"]
+    )
     with tab1:
         tab_overview(series, region)
     with tab2:
         tab_forecast(series, region)
     with tab3:
-        tab_test(series)
+        tab_any_month(series, region)
     with tab4:
+        tab_test(series)
+    with tab5:
         tab_about()
 
 
