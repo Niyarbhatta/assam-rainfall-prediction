@@ -52,6 +52,7 @@ Inputs for each month: rainfall of the previous month, rainfall two months earli
 
 ## Results
 
+![Dashboard](docs/dashboard.png)
 Scores on the 6 test months (smaller is better):
 
 | Method | MAE (mm) | RMSE (mm) |
